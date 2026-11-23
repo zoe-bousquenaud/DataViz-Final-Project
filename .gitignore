@@ -1,2 +1,21 @@
+
+# Python environment
 .venv/
+
+# Jupyter
 .ipynb_checkpoints/
+
+# Stack Overflow datasets
+data/*.csv
+
+# Python temporary files
+__pycache__/
+*.py[cod]
+
+# Environment variables
+.env
+
+# System files
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
