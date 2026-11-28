@@ -35,13 +35,13 @@ The question is worded "respondents report" rather than "the market pays": the r
 
 ### The five axes of deeper analysis
 
-| Axis | Question | Owner | Branch |
-|---|---|---|---|
-| 1. Geography | Pay disparities between regions or cities | Julian | `axe-julian` |
-| 2. Job families | Which job families earn the most (one family groups several roles), at comparable experience | Loane | to be completed |
-| 3. Sector and employer | Influence of the industry and of the company (size, type) on salaries, at comparable experience | Flavien | to be completed |
-| 4. Gender | Pay gap between women and men, and whether it remains at comparable experience and role | Nina | to be completed |
-| 5. International | At the same experience and profile, how salaries differ between countries | Zoé | to be completed |
+| Axis | Question | Owner | Branch | Page |
+|---|---|---|---|---|
+| 1. Geography | Pay disparities between regions or cities (to be reframed: no French region or city in the data) | Julian | `axe-julian` | `pages/1_Geography.py` |
+| 2. Job families | Which job families earn the most (one family groups several roles), at comparable experience | Loane | `axe-loane` | `pages/2_Job_families.py` |
+| 3. Sector and employer | Influence of the industry and of the company (size, type) on salaries, at comparable experience | Flavien | `axe_flavien` | `pages/3_Sector_and_employer.py` |
+| 4. Gender | Pay gap between women and men, and whether it remains at comparable experience and role | Nina | to be created | `pages/4_Gender.py` |
+| 5. International | At the same experience and profile, how salaries differ between countries | Zoé | to be created | `pages/5_International.py` |
 
 The main brief and dashboard deliberately do **not** answer the axes' questions: they set the common anchor (experience and responsibility) that each axis compares its factor with.
 
@@ -59,17 +59,19 @@ DataViz-Final-Project/
 │   └── verif_environment_0.ipynb
 ├── outputs/
 │   └── brief_salaires/           # figures and evidence table written by the brief
+├── pages/                        # one Streamlit page per axis (1 to 5)
 ├── tools/
 │   ├── check_environment.py      # checks Python and the libraries
 │   └── download_data.py          # downloads the 2026 survey into data/
 ├── app.py                        # Streamlit main dashboard (interface only)
 ├── logic.py                      # shared analysis logic: population, filters, indicators (no Streamlit)
+├── shared.py                     # Streamlit helpers shared by every page: cached loading, population caption
 ├── pyproject.toml                # dependencies (managed with uv), Streamlit included
 ├── uv.lock
 └── .python-version               # Python 3.12
 ```
 
-The main dashboard is built (app.py + logic.py); the five axis pages will be added in a pages/ folder, reusing logic.py. The architecture of the app is documented in section 7.
+The main dashboard is built (`app.py` + `logic.py`). The five axis pages exist in `pages/` and are filled by their owners; each axis puts its own calculations in a `logic_axisN.py` module (no Streamlit inside). The architecture of the app is documented in section 7.
 
 ## 3. Getting started from a fresh clone
 
@@ -185,43 +187,48 @@ Key tests: at 11–20 years, senior/staff contributors report €12,000 more tha
 
 ## 7. App architecture
 
-The analysis is separated from the interface: `logic.py` decides what is true (population, filters, indicators) and contains no Streamlit; `app.py` decides what is shown and how, and computes no number itself.
+The analysis is separated from the interface: `logic.py` (and each `logic_axisN.py`) decides what is true and contains no Streamlit; `app.py` and the pages decide what is shown and how, and compute no number themselves. `shared.py` holds the Streamlit helpers every page needs.
 
 ### Features and the code that carries them
 
 | Feature | File | Functions / Streamlit calls |
 |---|---|---|
-| Loading and shared population (n = 455) | `logic.py` | `load_respondents()`: reads 7 columns, applies the funnel, adds `salary_eur`, `experience_band`, `responsibility` |
+| Loading of the survey | `logic.py` | `load_survey()`: reads only the columns the app uses, for every country |
+| Shared population (n = 455) | `logic.py` | `load_respondents()`: applies the funnel, adds `salary_eur`, `experience_band`, `responsibility`, keeps the factors of the axes (`Role`, `Industry`, `OrgSize`, `Gender`, `WorkSetting`) |
 | Filtering by the reader | `logic.py` | `filter_respondents(population, experience_bands, responsibility_levels)`: an empty list means "no filter" |
 | Indicators | `logic.py` | `compute_kpis(selection)`: respondents, median, Q1, Q3, gap 20+ vs 0–2; `None` when it cannot be computed |
 | Key figure table | `logic.py` | `salary_by_experience(selection)`: median, Q1–Q3, P10–P90 and n per band, hidden below 10 respondents |
 | Experience × responsibility grid | `logic.py` | `salary_grid(selection)`: median and n per cell, hidden below 10 respondents |
+| Cached loading and population caption | `shared.py` | `get_respondents()`, `get_survey()` (`@st.cache_data`), `population_caption(n)`, `too_few(n)` |
 | Header (message, population, source) | `app.py` | `st.set_page_config`, `st.title`, `st.caption`, About in `st.sidebar` |
 | Filters and reset | `app.py` | `st.select_slider` (experience), `st.multiselect` (responsibility), `st.button` + `reset_filters()` |
 | Minimum sample size | `app.py` | below 20 respondents: `st.warning` + `st.stop()`, nothing is drawn |
 | Main dashboard | `app.py` | tabs *The finding* (4 `st.metric` + key figure with `st.pyplot`), *Explore* (`st.line_chart` of the grid), *Data* (`st.dataframe`) |
-| Axis pages (planned) | `pages/` | one file per axis, reusing `logic.py` and the same population |
+| Axis pages | `pages/1_…py` to `pages/5_…py` | one page per axis, with its own filters and views; calculations in `logic_axisN.py` |
 
 ### Data flow
 
 ```
 data/survey_results_public.csv  (downloaded by tools/download_data.py, never committed)
+        │  logic.load_survey()                 columns used by the app, every country
+        ├──────────────────────────────────►  shared.get_survey() (cached) ──► axis 5 (international)
         │  logic.load_respondents()            France → employed → EUR → salary → €15k–€300k
         ▼
-population (455 rows)  ── cached by get_respondents() in app.py (@st.cache_data)
+population (455 rows)  ── shared.get_respondents() (cached) ──► main dashboard and axes 1 to 4
         │  logic.filter_respondents()          reader's choices from the sidebar
         ▼
 selection
-        │  logic.compute_kpis() · logic.salary_by_experience() · logic.salary_grid()
+        │  logic.compute_kpis() · logic.salary_by_experience() · logic.salary_grid() · logic_axisN.*
         ▼
-views: indicators, key figure, grid, table  (each with its n and population in the caption)
+views: indicators, figures, tables  (each with its n and population in the caption)
 ```
 
 ### Cache and session state
 
 | What | Where | Why |
 |---|---|---|
-| The population | `@st.cache_data` on `get_respondents()` | Read once for the whole server (≈ 0.17 s without cache, ≈ 0 s with); `cache_data` because it is a value computed from a public file, not a connection |
+| The population (455 rows) | `@st.cache_data` on `shared.get_respondents()` | Read once for the whole server and shared by every page (≈ 0.17 s without cache, ≈ 0 s with); `cache_data` because it is a value computed from a public file, not a connection |
+| The survey of every country | `@st.cache_data` on `shared.get_survey()` | Same reason, for the international axis |
 | Filtering and indicators | not cached | Under a millisecond on 455 rows; caching every filter combination would fill memory for no gain |
 | `filters_version` | `st.session_state` | Counter in the keys of the widgets: the reset button increments it, so the widgets come back to their default values |
 | `reruns` | `st.session_state` | Debug counter of the reruns of the script |
@@ -237,8 +244,10 @@ After a change in `logic.py`, clear the cache (key `C` in the page) so that the 
 
 ## 8. Working as a group
 
-- The common core (data loading, population, shared logic, main dashboard) is built together on `main`.
-- Each axis lives on its own branch, carried by its owner, then merged into `main`.
+- The common core (data loading, population, shared logic, main dashboard, empty axis pages) is built together on `main`.
+- Each axis lives on its own branch (`axe-julian`, `axe-loane`, `axe_flavien`, …), carried by its owner, then merged into `main` through a pull request.
+- To avoid conflicts, each owner only edits their own page in `pages/` and their own `logic_axisN.py`; `logic.py`, `shared.py` and `app.py` change only on `main`, after the group agrees.
+- Before working on an axis branch, bring the latest `main` into it: `git checkout <branch>` then `git merge main`.
 - Data are never committed: each member downloads them with `tools/download_data.py`.
 
 ## 9. Limitations
