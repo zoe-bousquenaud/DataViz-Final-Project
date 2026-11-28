@@ -3,21 +3,13 @@ import numpy as np
 import streamlit as st
 
 import logic
+from shared import get_respondents
 
 st.set_page_config(page_title="Tech salaries · France 2026", layout="wide")
 
-# Below this number of respondents, the app warns and draws nothing (reasoning in DECISIONS.md, section 5)
 MIN_RESPONDENTS = 20
 
-# Visual identity of the brief: grey for context, one accent colour for the message
 GREY, LIGHT, ACCENT, INK, MUTED = "#BDBDBD", "#E5E5E5", "#C2410C", "#1A2331", "#666666"
-
-
-@st.cache_data
-def get_respondents():
-    """The population of the brief, loaded once and reused by every rerun."""
-    return logic.load_respondents()
-
 
 people = get_respondents()
 
@@ -88,9 +80,6 @@ if bands == BANDS:
 
 selection = logic.filter_respondents(people, bands, levels)
 
-# ---------------------------------------------------------------------------
-# Safeguard: too few respondents, warn and stop (nothing below is drawn)
-# ---------------------------------------------------------------------------
 if len(selection) < MIN_RESPONDENTS:
     st.warning(
         f"Only {len(selection)} respondent(s) match these filters: too few to give a salary "
@@ -104,9 +93,6 @@ by_experience = logic.salary_by_experience(selection)
 
 finding, explore, data = st.tabs(["The finding", "Explore", "Data"])
 
-# ---------------------------------------------------------------------------
-# Tab 1: indicators and the key figure of the brief
-# ---------------------------------------------------------------------------
 with finding:
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Respondents", f"{kpis['respondents']:,}")
@@ -122,7 +108,6 @@ with finding:
     c4.metric("Gap 20+ vs 0–2 years", euros(kpis["experience_gap"]),
               help=f"Difference of medians; '—' when one of the two bands has fewer than {logic.MIN_N_SHOWN} respondents.")
 
-    # The title only claims what the selection supports
     if kpis["experience_gap"] is not None:
         title = (f"One median of {euros(kpis['median'])} hides a gap of {euros(kpis['experience_gap'])} "
                  "between the first two years and 20+ years")
@@ -137,10 +122,8 @@ with finding:
     ]
     fig, ax = plt.subplots(figsize=(10, 4.2), layout="constrained")
     bars = ax.bar(x, shown["median"] / 1000, 0.62, color=colours)
-    # Values written inside the top of the bars, so they never collide with the median line
     ax.bar_label(bars, labels=[euros(v) for v in shown["median"]], padding=-18,
                  fontsize=10, fontweight="bold", color=INK)
-    # Same bar width whatever the number of bands: the axis always has room for five
     pad = (len(BANDS) - len(shown)) / 2
     ax.set_xlim(-0.5 - pad, len(shown) - 0.5 + pad)
     ax.set_ylim(0, shown["median"].max() / 1000 * 1.12)
@@ -162,9 +145,6 @@ with finding:
         "source: Stack Overflow Developer Survey 2026, France, employed, paid in euros, €15k–€300k"
     )
 
-# ---------------------------------------------------------------------------
-# Tab 2: explore the grid experience x responsibility (question 2 of the reader)
-# ---------------------------------------------------------------------------
 with explore:
     st.subheader("Median salary by experience and level of responsibility")
     grid = logic.salary_grid(selection)
@@ -175,9 +155,6 @@ with explore:
     st.caption(f"Respondents per cell (medians hidden below {logic.MIN_N_SHOWN}):")
     st.dataframe(counts.reindex(index=BANDS))
 
-# ---------------------------------------------------------------------------
-# Tab 3: the table behind the key figure
-# ---------------------------------------------------------------------------
 with data:
     st.dataframe(
         by_experience,

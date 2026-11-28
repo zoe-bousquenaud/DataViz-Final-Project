@@ -1,3 +1,4 @@
+"""Analysis logic of the salary app. No Streamlit in this file."""
 from pathlib import Path
 
 import numpy as np
@@ -20,16 +21,24 @@ _RESPONSIBILITY = {
     "People manager": "Manager",
     "Both people manager and individual contributor": "Manager",
 }
+
 _COLUMNS = ["ResponseId", "Country", "Employment", "Currency", "Compensation", "WorkExp", "ICorPM"]
+AXIS_COLUMNS = ["Role", "Industry", "OrgSize", "Gender", "WorkSetting", "ConvertedCompYearly"]
+
+
+def load_survey(path=DATA_FILE):
+    """Return the raw answers of every country, restricted to the columns the app uses."""
+    return pd.read_csv(path, usecols=_COLUMNS + AXIS_COLUMNS, low_memory=False)
 
 
 def load_respondents(path=DATA_FILE):
     """Return the population of the brief, one row per respondent (n = 455).
 
     France, employed, paid in euros, annual total compensation between 15k and 300k EUR.
-    Three derived columns: salary_eur, experience_band, responsibility.
+    Three derived columns: salary_eur, experience_band, responsibility,
+    plus the factors of the axes (Role, Industry, OrgSize, Gender, WorkSetting).
     """
-    survey = pd.read_csv(path, usecols=_COLUMNS, low_memory=False)
+    survey = load_survey(path)
 
     france = survey.loc[survey["Country"].eq("France")].copy()                 # 794
     france["salary_eur"] = pd.to_numeric(france["Compensation"], errors="coerce")
@@ -47,7 +56,8 @@ def load_respondents(path=DATA_FILE):
     population["responsibility"] = pd.Categorical(
         population["ICorPM"].map(_RESPONSIBILITY), categories=RESPONSIBILITY_LEVELS
     )
-    return population[["ResponseId", "salary_eur", "experience_band", "responsibility"]]
+    return population[["ResponseId", "salary_eur", "experience_band", "responsibility"]
+                      + AXIS_COLUMNS[:-1]]
 
 
 def filter_respondents(population, experience_bands, responsibility_levels):
@@ -107,7 +117,6 @@ def salary_by_experience(selection):
     return table.rename_axis("experience_band").reset_index()
 
 
-
 def salary_grid(selection):
     """Return the main grid of the brief: one row per experience band x responsibility level.
 
@@ -117,3 +126,20 @@ def salary_grid(selection):
     table = pd.DataFrame({"respondents": grouped.size(), "median": grouped.median()}).reset_index()
     table.loc[table["respondents"] < MIN_N_SHOWN, "median"] = np.nan
     return table
+
+
+def salary_by_group(selection, column):
+    """Return median, Q1, Q3 and n of the salary for each value of `column`, largest groups first.
+
+    Shared by the axis pages; values hidden below MIN_N_SHOWN, flagged below MIN_N_RELIABLE.
+    """
+    grouped = selection.groupby(column, observed=True)["salary_eur"]
+    table = pd.DataFrame({
+        "respondents": grouped.size(),
+        "median": grouped.median(),
+        "q1": grouped.quantile(0.25),
+        "q3": grouped.quantile(0.75),
+    }).sort_values("respondents", ascending=False)
+    table.loc[table["respondents"] < MIN_N_SHOWN, ["median", "q1", "q3"]] = np.nan
+    table["small_group"] = table["respondents"] < MIN_N_RELIABLE
+    return table.reset_index()
