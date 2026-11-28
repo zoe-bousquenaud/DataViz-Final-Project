@@ -13,3 +13,163 @@ axis2 -> les métiers qui gagnent le plus dans la tech (1 métier englobe plusie
 axis3 -> influence du secteur d'activité et de l'entreprise sur les salaires (Flavien)
 axis4 -> les inégalités salariales entre genre? (Nina)
 axis5 -> à meme experience/profil quelle est la différence de salaire entre pays ? (Zoé)
+
+------------------------------------------------------------------------------------------------------------------
+
+Salaries in French Tech, 2026 — Project documentation
+
+A Streamlit analytics app built on the Stack Overflow Developer Survey 2026 for a sponsor of the French market. This section documents what has been done so far: the framing, the shared analysis population, the four investigation notebooks and the main brief.
+
+1. Subject
+	
+Theme	Salaries
+Sponsor	A Paris-based tech recruitment firm
+Decision to inform	Which salary range to recommend to a client employer for a given profile, and what to tell a candidate
+Lead question	For a given tech profile in France, what annual salary do 2026 Stack Overflow respondents report, and which factors make it vary the most?
+Message of the main dashboard	What salary for which profile? A grid of median salaries by profile, with the number of respondents behind each cell
+
+The question is worded "respondents report" rather than "the market pays": the respondents are volunteers who answered an online survey, so the figures describe them, never all developers in France (rigour requirement 3 of the project brief).
+
+The five axes of deeper analysis
+Axis	Question	Owner	Branch
+1. Geography	Pay disparities between regions or cities	Julian	axe-julian
+2. Job families	Which job families earn the most (one family groups several roles), at comparable experience	Loane	to be completed
+3. Sector and employer	Influence of the industry and of the company (size, type) on salaries, at comparable experience	Flavien	to be completed
+4. Gender	Pay gap between women and men, and whether it remains at comparable experience and role	Nina	to be completed
+5. International	At the same experience and profile, how salaries differ between countries	Zoé	to be completed
+
+The main brief and dashboard deliberately do not answer the axes' questions: they set the common anchor (experience and responsibility) that each axis compares its factor with.
+
+Known constraint for axis 1: the 2026 file records the country of residence only, with no French region or city. Regional pay comparisons cannot be made with these data, so the axis has to be reframed before it starts. See notebook 1, section 1.2.
+
+2. Repository structure
+DataViz-Final-Project/
+├── data/                         # survey files, downloaded, never committed
+├── notebooks/
+│   ├── Investigation Notebooks/  # 1. Frame · 2. Explore · 3. Test · 4. Message
+│   ├── Brief/
+│   │   └── brief_salaires_stack_overflow.ipynb
+│   └── verif_environment_0.ipynb
+├── outputs/
+│   └── brief_salaires/           # figures and evidence table written by the brief
+├── tools/
+│   ├── check_environment.py      # checks Python and the libraries
+│   └── download_data.py          # downloads the 2026 survey into data/
+├── pyproject.toml                # dependencies (managed with uv)
+├── uv.lock
+└── .python-version               # Python 3.12
+
+The Streamlit app (main dashboard + five axis pages) is not built yet; its architecture will be documented in section 7.
+
+3. Getting started from a fresh clone
+
+Requirements: uv and Git. On Windows, work in WSL.
+
+bash
+git clone <repository-url> DataViz-Final-Project
+cd DataViz-Final-Project
+uv sync                                   # creates .venv with Python 3.12 and the locked dependencies
+uv run python tools/check_environment.py  # optional: checks the environment
+uv run python tools/download_data.py      # downloads the survey into data/ (about 120 MB)
+uv run jupyter lab                        # or open the notebooks in VS Code with the .venv kernel
+
+Then run the notebooks in order (Restart → Run All). Every notebook finds the data/ folder by walking up from its own location, so it works from any subfolder of notebooks/.
+
+FileNotFoundError: .../data/survey_results_public.csv means the data have not been downloaded on this machine (they are never in Git): run uv run python tools/download_data.py from the project root. If the file exists but weighs only a few bytes, it is a Git LFS pointer, not the data: delete it and run the script again.
+
+4. Data
+	
+Source	Stack Overflow Developer Survey 2026, official archive on GitHub (StackExchange/Survey, folder packages/archive/2026)
+Files	survey_results_public.csv (answers, 30,903 rows × 212 columns) and survey_results_schema.csv (questions)
+Download address	https://media.githubusercontent.com/media/StackExchange/Survey/main/packages/archive/2026/<file>, not the "raw" link, which only returns a Git LFS pointer
+Unit of observation	One respondent (ResponseId, unique)
+Salary column	Compensation: annual total compensation (salary, bonuses, perks) before taxes, as typed, in the respondent's currency. Kept in euros for France. ConvertedCompYearly (USD) is only used to compare countries
+Not in the data	French region or city; response date; job title or grade
+2025 comparison	Not used so far. Any comparison with 2025 will need an explicit harmonisation of questions and answers, written in this repository
+Shared analysis population
+
+Decided by the group and used by every notebook:
+
+Step	Respondents
+Living in France	794
+Employed (Employment == "Employed"; freelancers kept aside)	565
+Paid in euros (Currency starts with EUR)	552
+Salary reported	467
+Salary between €15,000 and €300,000	455
+
+The bounds remove 11 amounts below €15,000 (as low as €54, most likely monthly salaries typed in the annual box) and one value of €320,000.
+
+Shared conventions: medians rather than means (long right tail); n shown everywhere; groups under 10 respondents hidden, under 20 flagged; experience bands 0–2, 3–5, 6–10, 11–20, 20+ years (WorkExp); 95% bootstrap intervals for differences in medians; every figure states its source, population, year and n.
+
+5. Investigation (notebooks 1–4)
+
+All four notebooks are in notebooks/Investigation Notebooks/.
+
+1. Frame the Question and Get to Know the Data
+Framing: sponsor, decision, lead question, big idea, sub-questions for the five axes, and questions outside the scope of the data (regional pay, causes).
+Data biography: who produced the data, how, over which period, who is missing.
+Choice of the salary column (Compensation in EUR) and the population funnel above.
+A first look, factor by factor, and a question storm scored by impact × feasibility.
+
+Big idea (hypothesis): seniority (years of experience and the step from individual contributor to senior or manager) goes with much larger salary differences than company size or sector; a profile should first be priced on its seniority.
+
+2. Explore Widely: I Notice, I Wonder
+
+Quick figures and an exploration journal of 11 entries, each with a factual observation and an open question. Main notes:
+
+Median €54,000, interquartile range €42,000–€73,500 (n = 455).
+The median rises in every experience band, from €32,500 (0–2 years, n = 25) to €75,000 (20+, n = 87), with a wide spread inside each band.
+Roles are very unequal in size: full-stack developers dominate; most other roles have fewer than 20 respondents, so roles must be grouped into families.
+Company-size medians are not monotonic; the raw gender comparison rests on 397 men and 29 women.
+A usable salary is given by 80% of employed respondents but 12% of students: missing salaries are not random.
+3. Put It to the Test
+Lead	Test	Result
+Pay rises with experience	20+ vs 0–2 years, bootstrap interval	+€42,500 (95% CI €31,000 to €50,000); holds within full-stack developers
+Roles differ at equal experience	Full-stack vs back-end within each band	Intervals include zero at 3–5 and 6–10 years; back-end +€12,610 at 11–20 years, borderline
+Gender gap	Raw gap, then within role × experience cells	Raw −€5,200 (CI −€15,000 to +€5,000); no comparable cell with 5+ women: inconclusive
+Outliers and population choices	Trim, winsorize, add freelancers, remove bounds, broader bands	Median unchanged; experience gradient holds in every variant
+4. From Finding to Message: Three Claim Figures
+
+A first brief and three figures: median and interquartile range by experience band; full-stack minus back-end difference within bands; share of usable salaries by employment status.
+
+6. Main brief (notebooks/Brief/brief_salaires_stack_overflow.ipynb)
+
+The brief turns the investigation into one message for the sponsor. It uses the same population (n = 455) and adds the test the investigation had not run: does responsibility (ICorPM) separate salaries within the same experience band? Responsibility is grouped into individual contributor, senior/staff contributor and manager (people manager, or both).
+
+Message: price a profile on seniority first. Experience sets the anchor; beyond ten years, the level of responsibility decides what happens.
+
+Figure	Claim
+1	One France-wide median (€54k) hides a gap of €42.5k between the first two years and 20+ years
+2	After ten years, the median of individual contributors barely moves (€50k → €55k); senior/staff contributors reach €75k and managers €80k at 20+ years
+3	Experience is an anchor, not a price: in every band, 19% to 28% of respondents earn more than the median of the next band
+
+Key tests: at 11–20 years, senior/staff contributors report €12,000 more than individual contributors and managers €16,000 more, both with intervals above zero; at 20+ years the gaps are larger but rest on 25–31 respondents per group and their intervals reach zero.
+
+Recommendation: build the main grid of the dashboard on experience band × responsibility level, with the median, the interquartile range and n in each cell; each axis then measures its factor against this grid.
+
+Outputs (written to outputs/brief_salaires/ when the notebook runs): figure_1.png, figure_2.png, figure_3.png, and evidence_salaires.csv (claim ladder: observation, pattern, hypothesis, recommendation).
+
+7. App architecture (planned)
+
+To be completed when the common core is built, as required by the project brief:
+
+the main features (main dashboard, five axis pages);
+for each feature, the files and functions that carry it;
+the flow of the data: raw file → loading → shared population → shared logic → views;
+what is cached (st.cache_data) and what is kept in the session state.
+
+The analysis logic (population, summaries, bootstrap) will live in Python modules separate from the Streamlit interface.
+
+8. Working as a group
+The common core (data loading, population, shared logic, main dashboard) is built together on main.
+Each axis lives on its own branch, carried by its owner, then merged into main.
+Data are never committed: each member downloads them with tools/download_data.py.
+9. Limitations
+Volunteers who answered an online survey: results describe the respondents, never all developers in France.
+About one employed respondent in five gives no usable salary, and missing salaries are not random.
+Self-reported amounts; no French region or city; no job title or grade.
+Small groups: many role × experience cells have fewer than 20 respondents.
+Observational data: associations, not causes.
+Credits
+
+Data: Stack Overflow Developer Survey 2026, published by Stack Overflow under the Open Database License (ODbL).
