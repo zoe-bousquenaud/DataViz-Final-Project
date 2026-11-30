@@ -155,6 +155,40 @@ with explore:
     st.caption(f"Respondents per cell (medians hidden below {logic.MIN_N_SHOWN}):")
     st.dataframe(counts.reindex(index=BANDS))
 
+    
+    st.subheader("Experience is an anchor, not a price: salary ranges overlap between bands")
+    spread = by_experience.dropna(subset=["median"])
+    if spread.empty:
+        st.info(f"No experience band has at least {logic.MIN_N_SHOWN} respondents in this selection.")
+    else:
+        fig, ax = plt.subplots(figsize=(9, 0.7 * len(spread) + 1.2))
+        ys = np.arange(len(spread))[::-1]
+        for y, (_, row) in zip(ys, spread.iterrows()):
+            ax.hlines(y, row["p10"] / 1000, row["p90"] / 1000, color=LIGHT, linewidth=8)
+            ax.hlines(y, row["q1"] / 1000, row["q3"] / 1000, color=GREY, linewidth=8)
+            ax.plot(row["median"] / 1000, y, "o", color=ACCENT, markersize=9, zorder=3)
+            ax.text(row["p90"] / 1000 + 2, y,
+                    f"middle half €{row['q1'] / 1000:.0f}k–{row['q3'] / 1000:.0f}k  (n = {row['respondents']})",
+                    va="center", fontsize=8.5, color=MUTED)
+        ax.set_yticks(ys, [f"{band} years" for band in spread["experience_band"]], fontsize=10)
+        ax.xaxis.set_major_formatter(lambda value, _: f"€{value:.0f}k")
+        ax.set_xlim(10, spread["p90"].max() / 1000 * 1.45)
+        ax.grid(axis="x", color="#EEEEEE")
+        ax.set_axisbelow(True)
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+        ax.tick_params(length=0, colors=MUTED)
+        for xpos, label, colour in [(0.0, "● median", ACCENT), (0.11, "▬ middle half (Q1–Q3)", "#8A8A8A"),
+                                    (0.33, "▬ 10th–90th percentile", "#B0B0B0")]:
+            ax.text(xpos, 1.02, label, transform=ax.transAxes, fontsize=9, color=colour, fontweight="bold")
+        st.pyplot(fig)
+        plt.close(fig)
+        st.caption(
+            f"{int(spread['respondents'].sum()):,} respondents in the selection with a known experience · "
+            f"bands under {logic.MIN_N_SHOWN} respondents not drawn · "
+            "source: Stack Overflow Developer Survey 2026, France, employed, paid in euros, €15k–€300k"
+        )
+
 with data:
     st.dataframe(
         by_experience,
