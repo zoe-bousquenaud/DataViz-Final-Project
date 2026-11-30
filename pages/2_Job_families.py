@@ -274,8 +274,10 @@ with data:
   {logic.MIN_N_SHOWN} respondents and flagged below {logic.MIN_N_RELIABLE}.
 - The gap at equal experience compares families inside each experience band, then averages the band gaps
   weighted by band size; 95% intervals come from a bootstrap (2,000 resamples, fixed seed).
-- Management roles (engineering managers, executives, product and project managers, founders) are left out:
-  the level of responsibility is studied in the main dashboard. Very small roles are left out too.
+- Only tech job families are compared. Management roles (engineering managers, executives, product and project
+  managers, founders) are left out: the level of responsibility is studied in the main dashboard. Research and
+  teaching roles (academic researchers, educators) are left out too: they are not tech jobs a recruiter places.
+  Very small roles are left out as well. The Data tab lists every role and why it is classified or not.
 - Data & AI and Infrastructure, cloud & security have fewer than 20 respondents in every experience band:
   their comparisons are exploratory.
 - Results describe survey volunteers, not all tech workers in France; differences are associations, not causes.

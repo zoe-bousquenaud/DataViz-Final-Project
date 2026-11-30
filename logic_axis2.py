@@ -44,10 +44,6 @@ ROLE_FAMILIES = {
         "Cybersecurity or InfoSec professional",
         "Support engineer or analyst",
     ],
-    "Research & education": [
-        "Academic researcher",
-        "Educator or instructor",
-    ],
 }
 
 FAMILY_ORDER = list(ROLE_FAMILIES)
@@ -63,8 +59,13 @@ MANAGEMENT_ROLES = [
     "Product manager",
     "Founder or entrepreneur",
 ]
+ACADEMIC_ROLES = [
+    "Academic researcher",
+    "Educator or instructor",
+]
 EXCLUSION_REASONS = {
     "management": "Management role: the level of responsibility is studied in the main dashboard",
+    "academic": "Research or teaching role: not a tech job a recruiter places",
     "other": "Too few respondents to form a family of its own",
 }
 
@@ -73,7 +74,11 @@ def exclusion_reason(role):
     """Why a role has no job family ('' when it has one)."""
     if role in ROLE_TO_FAMILY:
         return ""
-    return EXCLUSION_REASONS["management"] if role in MANAGEMENT_ROLES else EXCLUSION_REASONS["other"]
+    if role in MANAGEMENT_ROLES:
+        return EXCLUSION_REASONS["management"]
+    if role in ACADEMIC_ROLES:
+        return EXCLUSION_REASONS["academic"]
+    return EXCLUSION_REASONS["other"]
 
 
 # -------------------------------------------------------------------
@@ -239,14 +244,16 @@ def role_mapping_table(population):
 
 
 def family_coverage(population):
-    """Respondents per job family, plus management roles and other unclassified roles, with shares."""
+    """Respondents per job family, plus the roles left out (management, research and teaching, other), with shares."""
     total = len(population)
     rows = [{"group": f, "respondents": int(population["job_family"].eq(f).sum())} for f in FAMILY_ORDER]
     unclassified = population.loc[population["job_family"].isna(), "Role"]
     rows.append({"group": "Not classified: management roles",
                  "respondents": int(unclassified.isin(MANAGEMENT_ROLES).sum())})
+    rows.append({"group": "Not classified: research and teaching roles",
+                 "respondents": int(unclassified.isin(ACADEMIC_ROLES).sum())})
     rows.append({"group": "Not classified: other roles",
-                 "respondents": int((~unclassified.isin(MANAGEMENT_ROLES)).sum())})
+                 "respondents": int((~unclassified.isin(MANAGEMENT_ROLES + ACADEMIC_ROLES)).sum())})
     coverage = pd.DataFrame(rows)
     coverage["share"] = coverage["respondents"] / total if total else 0.0
     return coverage
