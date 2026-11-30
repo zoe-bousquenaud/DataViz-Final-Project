@@ -258,6 +258,28 @@ After a change in `logic.py`, clear the cache (key `C` in the page) so that the 
 - Small groups: many role × experience cells have fewer than 20 respondents.
 - Observational data: associations, not causes.
 
+## Axis documentation
+
+### Axis 2 — Job families (Loane)
+
+This axis investigates salary differences between technical job families and their specializations in France.
+
+Three job families are defined by grouping related roles:
+- **Software engineering**
+- **Data & AI**
+- **Infrastructure, cloud & security**
+
+The analysis has three parts:
+1. Compare median annual salaries across the three job families, with the interquartile range and respondent counts.
+2. Compare salary distributions between individual roles within a selected family.
+3. Document the role-to-family mapping and the coverage of the classification.
+
+The analysis uses the shared French respondent population (n = 455). Salary statistics are hidden for groups with fewer than 10 respondents; groups with fewer than 20 are flagged as exploratory.
+
+The results are descriptive: salary differences are not adjusted for experience, and they should not be interpreted as the isolated effect of a job family. The purpose of this axis is to add detail about occupations and specializations, complementing the main brief's focus on experience and responsibility.
+
+**Implementation:** `logic_axis2.py` contains the role mapping, filtering and salary calculations; `pages/2_Job_families.py` contains the Streamlit interface and visualizations.
+
 ## Credits
 
 Data: Stack Overflow Developer Survey 2026, published by Stack Overflow under the Open Database License (ODbL).
