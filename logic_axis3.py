@@ -31,7 +31,7 @@ _SIZE = {
 }
 
 
-FOCUS_SECTOR = "IT services and consulting" # IT services and consulting firms against all other sectors (main comparison of the axis, because it is the largest sector and the one with the highest median salary).            
+FOCUS_SECTOR = "IT services and consulting" # IT services and consulting firms against all other sectors (one of the largest sectors)       
 
 
 def _sector_family(industry):
