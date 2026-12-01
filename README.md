@@ -5,7 +5,7 @@ Interactive app deployed :  https://salaries-french-tech-2026.streamlit.app/
 
 # Salaries in French Tech, 2026 — Project documentation
 
-A Streamlit analytics app built on the **Stack Overflow Developer Survey 2026** for a sponsor of the French market. This section documents what has been done so far: the framing, the shared analysis population, the four investigation notebooks, the main brief, and the common core of the Streamlit app (main dashboard).
+A Streamlit analytics app built on the **Stack Overflow Developer Survey 2026** for a Paris-based tech recruitment firm. It answers one lead question with a main dashboard and five deep-dive axes. This README documents the framing, the shared analysis population, the investigation notebooks, the main brief, and the app and its architecture.
 
 ## 1. Subject
 
@@ -38,30 +38,37 @@ The main brief and dashboard deliberately do **not** answer the axes' questions:
 
 ```
 DataViz-Final-Project/
-├── data/                         # survey files, downloaded, never committed
+├── app.py                        # entry point: school logo and navigation menu (st.logo, st.navigation)
+├── overview.py                   # main dashboard "Salary overview" (interface only)
+├── logic.py                      # shared analysis logic: population, filters, indicators (no Streamlit)
+├── logic_axis1.py … logic_axis5.py  # calculations of each axis (no Streamlit)
+├── shared.py                     # Streamlit helpers shared by every page: cached loading, population caption, minimum n
+├── pages/                        # one Streamlit page per axis
+│   ├── 1_Work_setting.py
+│   ├── 2_Job_families.py
+│   ├── 3_Sector_and_employer.py
+│   ├── 4_Gender.py
+│   └── 5_International.py
+├── assets/                       # ECE school logo shown above the menu (ece_logo.png, ece_icon.png)
+├── data/                         # survey files, downloaded by tools/download_data.py, never committed
 ├── notebooks/
-│   ├── Investigation Notebooks/  # 1. Frame · 2. Explore · 3. Test · 4. Message
+│   ├── Investigation Notebooks/  # 1. Frame · 2. Explore · 3. Test · 4. Message (common core)
 │   ├── Brief/
-│   │   └── brief_salaires_stack_overflow.ipynb
+│   │   └── brief_salaires_stack_overflow.ipynb   # main brief
+│   ├── axis5_international/      # investigation and brief of axis 5
 │   └── verif_environment_0.ipynb
 ├── outputs/
-│   └── brief_salaires/           # figures and evidence table written by the brief
-├── assets/                       # ECE school logo shown above the menu (ece_logo.png, ece_icon.png)
-├── pages/                        # one Streamlit page per axis (1 to 5)
+│   ├── brief_salaires/           # figures and evidence table written by the main brief
+│   └── axis5_international/      # evidence table of axis 5
 ├── tools/
 │   ├── check_environment.py      # checks Python and the libraries
 │   └── download_data.py          # downloads the 2026 survey into data/
-├── app.py                        # entry point: school logo and navigation menu (st.logo, st.navigation)
-├── overview.py                   # Streamlit main dashboard "Salary overview" (interface only)
-├── logic.py                      # shared analysis logic: population, filters, indicators (no Streamlit)
-├── logic_axis1.py … logic_axis5.py  # calculations of each axis (no Streamlit)
-├── shared.py                     # Streamlit helpers shared by every page: cached loading, population caption
-├── pyproject.toml                # dependencies (managed with uv), Streamlit included
+├── pyproject.toml                # dependencies (managed with uv): streamlit, pandas, matplotlib
 ├── uv.lock
 └── .python-version               # Python 3.12
 ```
 
-The main dashboard is built (`overview.py` + `logic.py`). `app.py` is only the entry point: it shows the school logo and builds the menu, with the main dashboard first (*Salary overview*) and the five axes grouped under *Deep-dive axes*. The five axis pages exist in `pages/` and are filled by their owners; each axis puts its own calculations in a `logic_axisN.py` module (no Streamlit inside). The architecture of the app is documented in section 7.
+`app.py` is only the entry point: it shows the school logo and builds the menu, with the main dashboard first (*Salary overview*) and the five axes grouped under *Deep-dive axes*. The main dashboard lives in `overview.py`, and each axis has its own page in `pages/` and its own calculations in a `logic_axisN.py` module (no Streamlit inside). The architecture of the app is documented in section 7.
 
 ## 3. Getting started from a fresh clone
 
@@ -185,7 +192,7 @@ The analysis is separated from the interface: `logic.py` (and each `logic_axisN.
 
 | Feature | File | Functions / Streamlit calls |
 |---|---|---|
-| Entry point, school logo and menu | `app.py` | `st.set_page_config`, `st.logo` (ECE logo from `assets/`), `st.Page` for each page, `st.navigation` with two sections: the main dashboard, then *Deep-dive axes* |
+| Entry point, school logo and menu | `app.py` | `st.set_page_config`, `st.logo` (ECE logo from `assets/`), `st.Page` for each page, `st.navigation` with two sections: *Salary overview*, then *Deep-dive axes* |
 | Loading of the survey | `logic.py` | `load_survey()`: reads only the columns the app uses, for every country |
 | Shared population (n = 455) | `logic.py` | `load_respondents()`: applies the funnel, adds `salary_eur`, `experience_band`, `responsibility`, keeps the factors of the axes (`Role`, `Industry`, `OrgSize`, `Gender`, `WorkSetting`) |
 | Filtering by the reader | `logic.py` | `filter_respondents(population, experience_bands, responsibility_levels)`: an empty list means "no filter" |
@@ -193,11 +200,11 @@ The analysis is separated from the interface: `logic.py` (and each `logic_axisN.
 | Key figure table | `logic.py` | `salary_by_experience(selection)`: median, Q1–Q3, P10–P90 and n per band, hidden below 10 respondents |
 | Experience × responsibility grid | `logic.py` | `salary_grid(selection)`: median and n per cell, hidden below 10 respondents |
 | Cached loading and population caption | `shared.py` | `get_respondents()`, `get_survey()` (`@st.cache_data`), `population_caption(n)`, `too_few(n)` |
-| Header (message, population, source) | `overview.py` | `st.set_page_config`, `st.title`, `st.caption`, About in `st.sidebar` |
+| Header (message, population, source) | `overview.py` | `st.title`, `st.caption`, About in `st.sidebar` |
 | Filters and reset | `overview.py` | `st.select_slider` (experience), `st.multiselect` (responsibility), `st.button` + `reset_filters()` |
 | Minimum sample size | `overview.py` | below 20 respondents: `st.warning` + `st.stop()`, nothing is drawn |
-| Main dashboard | `overview.py` | tabs *The finding* (4 `st.metric` + key figure with `st.pyplot`), *Explore* (`st.line_chart` of the grid), *Data* (`st.dataframe`) |
-| Axis pages | `pages/1_…py` to `pages/5_…py` | one page per axis, declared in the menu of `app.py`, with its own filters and views; calculations in `logic_axisN.py` |
+| Main dashboard | `overview.py` | tabs *The finding* (4 `st.metric` + figure 1: median by experience band), *Explore* (figure 2: median by experience band × responsibility level, one line per level with n on each point; figure 3: spread inside each band, median, Q1–Q3 and P10–P90), *Data* (`st.dataframe`); all figures drawn with matplotlib and shown with `st.pyplot` |
+| Axis pages | `pages/1_…py` to `pages/5_…py` | one page per axis, declared in the `AXES` dictionary of `app.py`, with its own filters, reset button and views; calculations in `logic_axisN.py` |
 
 ### Data flow
 
@@ -210,7 +217,7 @@ data/survey_results_public.csv  (downloaded by tools/download_data.py, never com
         │  logic.load_respondents()            France → employed → EUR → salary → €15k–€300k
         ▼
 population (455 rows)  ── shared.get_respondents() (cached) ──► main dashboard and axes 1 to 4
-        │  logic.filter_respondents()          reader's choices from the sidebar
+        │  filters of each page                reader's choices from the sidebar
         ▼
 selection
         │  logic.compute_kpis() · logic.salary_by_experience() · logic.salary_grid() · logic_axisN.*
@@ -226,22 +233,22 @@ views: indicators, figures, tables  (each with its n and population in the capti
 | The survey of every country | `@st.cache_data` on `shared.get_survey()` | Same reason, for the international axis |
 | Filtering and indicators | not cached | Under a millisecond on 455 rows; caching every filter combination would fill memory for no gain |
 | `filters_version` | `st.session_state` | Counter in the keys of the widgets of the main dashboard: the reset button increments it, so the widgets come back to their default values |
-| `axisN_filters_version` | `st.session_state` | Same counter for each axis page (`axis1_filters_version`, `axis2_filters_version`, …), so resetting one page leaves the others unchanged |
-| `reruns` | `st.session_state` | Debug counter of the reruns of the script |
+| `axis1_filters_version`, `axis2_filters_version`, `axis3_version`, `axis5_filters_version` | `st.session_state` | Same counter for each axis page that has a reset button, so resetting one page leaves the others unchanged |
+| `reruns` | `st.session_state` | Debug counter of the reruns of the main dashboard |
 
 After a change in `logic.py`, clear the cache (key `C` in the page) so that the app takes it into account.
 
-### Key design choices of the main dashboard
+### Key design choices
 
 - **Default view = the brief:** with no filter touched, the reader sees all 455 respondents and the finding of the brief. The full experience range means "no filter", so the one respondent without `WorkExp` stays in.
-- **Minimum of 20 respondents:** robust standard deviation of salaries ≈ €23k (IQR / 1.35); margin ≈ 2 × sd / √n; for a margin of about €10k (the gap between neighbouring experience bands), n ≥ 21, hence 20, the group convention. Inside the figure, bands under 10 are not drawn and bands under 20 are in light grey with their n.
-- **Titles that stay true:** the page title states the message (true for the default view); the figure title states the 20+ vs 0–2 gap only when both bands have enough respondents, otherwise it becomes descriptive.
+- **Minimum of 20 respondents:** robust standard deviation of salaries ≈ €23k (IQR / 1.35); margin ≈ 2 × sd / √n; for a margin of about €10k (the gap between neighbouring experience bands), n ≥ 21, hence 20, the group convention. Inside figures, groups under 10 are not drawn and groups under 20 are flagged.
+- **Titles that stay true:** a title states a finding only when the selection supports it, otherwise it becomes descriptive (for example, figure 2 states the plateau of individual contributors only on the full population).
 - **One entry point for the menu:** `app.py` builds the navigation once (logo, *Salary overview*, *Deep-dive axes*), so every page shares the same menu and the dashboard itself stays in `overview.py`.
-- **Two kinds of charts:** the key figure in matplotlib (full control: message title, accent colour, values and n on the bars, as in the brief); the exploration view as a native Streamlit chart (interactive).
+- **Matplotlib figures in one palette:** every figure is drawn with matplotlib, as in the brief (claim title, grey for context, one accent colour, values and n on the marks), so the dashboard and the five axes read as one app. Streamlit's native `st.line_chart` was dropped because it sorted the experience bands alphabetically (0–2, 11–20, 20+, 3–5, 6–10).
 
 ## 8. Working as a group
 
-- The common core (data loading, population, shared logic, main dashboard, empty axis pages) is built together on `main`.
+- The common core (data loading, population, shared logic, main dashboard, menu) was built together on `main`.
 - Each axis lives on its own branch (`axe-julian`, `axe-loane`, `axe_flavien`, …), carried by its owner, then merged into `main` through a pull request.
 - To avoid conflicts, each owner only edits their own page in `pages/` and their own `logic_axisN.py`; `logic.py`, `shared.py`, `app.py` (menu), `overview.py` (main dashboard) and `assets/` change only on `main`, after the group agrees.
 - Before working on an axis branch, bring the latest `main` into it: `git checkout <branch>` then `git merge main`.
@@ -254,28 +261,6 @@ After a change in `logic.py`, clear the cache (key `C` in the page) so that the 
 - Self-reported amounts; no French region or city; no job title or grade.
 - Small groups: many role × experience cells have fewer than 20 respondents.
 - Observational data: associations, not causes.
-
-## Axis documentation
-
-### Axis 2 — Job families (Loane)
-
-This axis investigates salary differences between technical job families and their specializations in France.
-
-Three job families are defined by grouping related roles:
-- **Software engineering**
-- **Data & AI**
-- **Infrastructure, cloud & security**
-
-The analysis has three parts:
-1. Compare median annual salaries across the three job families, with the interquartile range and respondent counts.
-2. Compare salary distributions between individual roles within a selected family.
-3. Document the role-to-family mapping and the coverage of the classification.
-
-The analysis uses the shared French respondent population (n = 455). Salary statistics are hidden for groups with fewer than 10 respondents; groups with fewer than 20 are flagged as exploratory.
-
-The results are descriptive: salary differences are not adjusted for experience, and they should not be interpreted as the isolated effect of a job family. The purpose of this axis is to add detail about occupations and specializations, complementing the main brief's focus on experience and responsibility.
-
-**Implementation:** `logic_axis2.py` contains the role mapping, filtering and salary calculations; `pages/2_Job_families.py` contains the Streamlit interface and visualizations.
 
 ## Credits
 
