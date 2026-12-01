@@ -1,5 +1,6 @@
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import streamlit as st
 
 import logic
@@ -146,16 +147,56 @@ with finding:
     )
 
 with explore:
-    st.subheader("Median salary by experience and level of responsibility")
+    # Figure 2 of the brief: responsibility within the same experience band
     grid = logic.salary_grid(selection)
-    lines = grid.pivot(index="experience_band", columns="responsibility", values="median")
-    lines = lines.reindex(index=BANDS).dropna(axis=1, how="all")
-    st.line_chart(lines, x_label="Years of experience", y_label="Median salary (€)")
-    counts = grid.pivot(index="experience_band", columns="responsibility", values="respondents")
-    st.caption(f"Respondents per cell (medians hidden below {logic.MIN_N_SHOWN}):")
-    st.dataframe(counts.reindex(index=BANDS))
+    medians = grid.pivot(index="experience_band", columns="responsibility", values="median").reindex(index=BANDS)
+    counts = grid.pivot(index="experience_band", columns="responsibility", values="respondents").reindex(index=BANDS)
+    medians = medians.dropna(axis=1, how="all")
+    if len(selection) == len(people):
+        st.subheader("After ten years, the median of individual contributors barely moves; "
+                     "seniors and managers keep rising")
+    else:
+        st.subheader("Median salary by experience and level of responsibility")
+    if medians.empty:
+        st.info(f"No cell has at least {logic.MIN_N_SHOWN} respondents in this selection.")
+    else:
+        line_colours = {"Individual contributor": GREY, "Senior / staff contributor": INK, "Manager": ACCENT}
+        x = np.arange(len(BANDS))
+        fig, ax = plt.subplots(figsize=(10, 4.8), layout="constrained")
+        for level in medians.columns:
+            values = medians[level] / 1000
+            colour = line_colours[level]
+            ax.plot(x, values.to_numpy(), marker="o", linewidth=2.5, markersize=7, color=colour)
+            last = values.last_valid_index()
+            ax.text(x[BANDS.index(last)] + 0.12, values[last], level, fontsize=9.5, fontweight="bold", va="center",
+                    color=MUTED if level == "Individual contributor" else colour)
+            offset = 9 if level == "Manager" else -11
+            for xi, band in zip(x, BANDS):
+                if pd.notna(values[band]):
+                    ax.annotate(f"{euros(values[band] * 1000)} · n={int(counts.loc[band, level])}",
+                                (xi, values[band]), xytext=(0, offset), textcoords="offset points",
+                                ha="center", va="bottom" if offset > 0 else "top", fontsize=7.5, color=MUTED)
+        ax.set_xticks(x, [f"{band} years" for band in BANDS], fontsize=10)
+        ax.set_xlim(-0.3, len(BANDS) + 0.6)
+        low, high = medians.min().min() / 1000, medians.max().max() / 1000
+        ax.set_ylim(low - 10, high + 8)
+        ax.yaxis.set_major_formatter(lambda value, _: f"€{value:.0f}k")
+        ax.grid(axis="y", color="#EEEEEE")
+        ax.set_axisbelow(True)
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+        ax.tick_params(length=0)
+        ax.tick_params(axis="y", colors=MUTED, labelsize=8)
+        ax.set_xlabel("Professional experience", color=MUTED, fontsize=9)
+        st.pyplot(fig)
+        plt.close(fig)
+        st.caption(
+            f"{int(counts.sum().sum()):,} respondents in the selection with a known experience and responsibility · "
+            f"lines: median per experience band × responsibility level · cells under {logic.MIN_N_SHOWN} respondents "
+            "hidden · manager = people manager or both manager and contributor · "
+            "source: Stack Overflow Developer Survey 2026, France, employed, paid in euros, €15k–€300k"
+        )
 
-    
     st.subheader("Experience is an anchor, not a price: salary ranges overlap between bands")
     spread = by_experience.dropna(subset=["median"])
     if spread.empty:
