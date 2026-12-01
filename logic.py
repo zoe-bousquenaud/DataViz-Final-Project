@@ -1,10 +1,13 @@
 """Analysis logic of the salary app. No Streamlit in this file."""
+import urllib.request
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 DATA_FILE = Path(__file__).parent / "data" / "survey_results_public.csv"
+DATA_URL = ("https://media.githubusercontent.com/media/StackExchange/Survey/main/"
+            "packages/archive/2026/survey_results_public.csv")
 
 SALARY_MIN_EUR = 15_000
 SALARY_MAX_EUR = 300_000
@@ -26,9 +29,23 @@ _COLUMNS = ["ResponseId", "Country", "Employment", "Currency", "Compensation", "
 AXIS_COLUMNS = ["Role", "Industry", "OrgSize", "Gender", "WorkSetting", "ConvertedCompYearly"]
 
 
+def ensure_data(path=DATA_FILE):
+    """Return the path of the survey file, downloading it first if it is missing.
+
+    The data are never committed: on a fresh clone or on Streamlit Community Cloud, the file is
+    fetched once from Stack Overflow's official archive. A file under 1 MB is a Git LFS pointer,
+    not the data, so it is downloaded again.
+    """
+    path = Path(path)
+    if not path.exists() or path.stat().st_size < 1_000_000:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(DATA_URL, path)
+    return path
+
+
 def load_survey(path=DATA_FILE):
     """Return the raw answers of every country, restricted to the columns the app uses."""
-    return pd.read_csv(path, usecols=_COLUMNS + AXIS_COLUMNS, low_memory=False)
+    return pd.read_csv(ensure_data(path), usecols=_COLUMNS + AXIS_COLUMNS, low_memory=False)
 
 
 def load_respondents(path=DATA_FILE):
