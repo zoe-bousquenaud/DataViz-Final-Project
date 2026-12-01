@@ -37,15 +37,15 @@ The question is worded "respondents report" rather than "the market pays": the r
 
 | Axis | Question | Owner | Branch | Page |
 |---|---|---|---|---|
-| 1. Geography | Pay disparities between regions or cities (to be reframed: no French region or city in the data) | Julian | `axe-julian` | `pages/1_Geography.py` |
+| 1. Work setting | Where people work: at comparable experience, do fully remote, hybrid and on-site respondents report different salaries? (reframed from geography: no French region or city in the data) | Julian | `axe-julian` | `pages/1_Work_setting.py` |
 | 2. Job families | Which job families earn the most (one family groups several roles), at comparable experience | Loane | `axe-loane` | `pages/2_Job_families.py` |
 | 3. Sector and employer | Influence of the industry and of the company (size, type) on salaries, at comparable experience | Flavien | `axe_flavien` | `pages/3_Sector_and_employer.py` |
-| 4. Gender | Pay gap between women and men, and whether it remains at comparable experience and role | Nina | to be created | `pages/4_Gender.py` |
-| 5. International | At the same experience and profile, how salaries differ between countries | Zoé | to be created | `pages/5_International.py` |
+| 4. Gender | Pay gap between women and men, and whether it remains at comparable experience and role | Nina | `axe_nina` | `pages/4_Gender.py` |
+| 5. International | At the same experience and profile, how salaries differ between countries | Zoé | `axis_zoe` | `pages/5_International.py` |
 
 The main brief and dashboard deliberately do **not** answer the axes' questions: they set the common anchor (experience and responsibility) that each axis compares its factor with.
 
-> **Known constraint for axis 1:** the 2026 file records the country of residence only, with **no French region or city**. Regional pay comparisons cannot be made with these data, so the axis has to be reframed before it starts. See notebook 1, section 1.2.
+> **Why axis 1 was reframed:** the 2026 file records the country of residence only, with **no French region or city**, so regional pay cannot be measured (see notebook 1, section 1.2). The axis keeps the idea of *where* people work, through the `WorkSetting` question: fully remote, hybrid or on site.
 
 ## 2. Repository structure
 
@@ -59,19 +59,22 @@ DataViz-Final-Project/
 │   └── verif_environment_0.ipynb
 ├── outputs/
 │   └── brief_salaires/           # figures and evidence table written by the brief
+├── assets/                       # ECE school logo shown above the menu (ece_logo.png, ece_icon.png)
 ├── pages/                        # one Streamlit page per axis (1 to 5)
 ├── tools/
 │   ├── check_environment.py      # checks Python and the libraries
 │   └── download_data.py          # downloads the 2026 survey into data/
-├── app.py                        # Streamlit main dashboard (interface only)
+├── app.py                        # entry point: school logo and navigation menu (st.logo, st.navigation)
+├── overview.py                   # Streamlit main dashboard "Salary overview" (interface only)
 ├── logic.py                      # shared analysis logic: population, filters, indicators (no Streamlit)
+├── logic_axis1.py … logic_axis5.py  # calculations of each axis (no Streamlit)
 ├── shared.py                     # Streamlit helpers shared by every page: cached loading, population caption
 ├── pyproject.toml                # dependencies (managed with uv), Streamlit included
 ├── uv.lock
 └── .python-version               # Python 3.12
 ```
 
-The main dashboard is built (`app.py` + `logic.py`). The five axis pages exist in `pages/` and are filled by their owners; each axis puts its own calculations in a `logic_axisN.py` module (no Streamlit inside). The architecture of the app is documented in section 7.
+The main dashboard is built (`overview.py` + `logic.py`). `app.py` is only the entry point: it shows the school logo and builds the menu, with the main dashboard first (*Salary overview*) and the five axes grouped under *Deep-dive axes*. The five axis pages exist in `pages/` and are filled by their owners; each axis puts its own calculations in a `logic_axisN.py` module (no Streamlit inside). The architecture of the app is documented in section 7.
 
 ## 3. Getting started from a fresh clone
 
@@ -92,6 +95,8 @@ uv run streamlit run app.py               # opens on http://localhost:8501
 ```
 
 On WSL, if the browser does not open by itself (`gio: Operation not supported`), open http://localhost:8501 by hand. Stop the app with `Ctrl+C`.
+
+The app always starts from `app.py`, which builds the menu. Because the menu uses `st.navigation`, Streamlit no longer lists `pages/` by itself: a new page only appears once it is declared in the `AXES` dictionary of `app.py` (a page whose file does not exist on the current branch is simply left out of the menu).
 
 **Run the notebooks:**
 
@@ -187,12 +192,13 @@ Key tests: at 11–20 years, senior/staff contributors report €12,000 more tha
 
 ## 7. App architecture
 
-The analysis is separated from the interface: `logic.py` (and each `logic_axisN.py`) decides what is true and contains no Streamlit; `app.py` and the pages decide what is shown and how, and compute no number themselves. `shared.py` holds the Streamlit helpers every page needs.
+The analysis is separated from the interface: `logic.py` (and each `logic_axisN.py`) decides what is true and contains no Streamlit; `overview.py` and the axis pages decide what is shown and how, and compute no number themselves. `app.py` only holds the navigation (logo, menu, page settings), and `shared.py` the Streamlit helpers every page needs.
 
 ### Features and the code that carries them
 
 | Feature | File | Functions / Streamlit calls |
 |---|---|---|
+| Entry point, school logo and menu | `app.py` | `st.set_page_config`, `st.logo` (ECE logo from `assets/`), `st.Page` for each page, `st.navigation` with two sections: the main dashboard, then *Deep-dive axes* |
 | Loading of the survey | `logic.py` | `load_survey()`: reads only the columns the app uses, for every country |
 | Shared population (n = 455) | `logic.py` | `load_respondents()`: applies the funnel, adds `salary_eur`, `experience_band`, `responsibility`, keeps the factors of the axes (`Role`, `Industry`, `OrgSize`, `Gender`, `WorkSetting`) |
 | Filtering by the reader | `logic.py` | `filter_respondents(population, experience_bands, responsibility_levels)`: an empty list means "no filter" |
@@ -200,15 +206,17 @@ The analysis is separated from the interface: `logic.py` (and each `logic_axisN.
 | Key figure table | `logic.py` | `salary_by_experience(selection)`: median, Q1–Q3, P10–P90 and n per band, hidden below 10 respondents |
 | Experience × responsibility grid | `logic.py` | `salary_grid(selection)`: median and n per cell, hidden below 10 respondents |
 | Cached loading and population caption | `shared.py` | `get_respondents()`, `get_survey()` (`@st.cache_data`), `population_caption(n)`, `too_few(n)` |
-| Header (message, population, source) | `app.py` | `st.set_page_config`, `st.title`, `st.caption`, About in `st.sidebar` |
-| Filters and reset | `app.py` | `st.select_slider` (experience), `st.multiselect` (responsibility), `st.button` + `reset_filters()` |
-| Minimum sample size | `app.py` | below 20 respondents: `st.warning` + `st.stop()`, nothing is drawn |
-| Main dashboard | `app.py` | tabs *The finding* (4 `st.metric` + key figure with `st.pyplot`), *Explore* (`st.line_chart` of the grid), *Data* (`st.dataframe`) |
-| Axis pages | `pages/1_…py` to `pages/5_…py` | one page per axis, with its own filters and views; calculations in `logic_axisN.py` |
+| Header (message, population, source) | `overview.py` | `st.set_page_config`, `st.title`, `st.caption`, About in `st.sidebar` |
+| Filters and reset | `overview.py` | `st.select_slider` (experience), `st.multiselect` (responsibility), `st.button` + `reset_filters()` |
+| Minimum sample size | `overview.py` | below 20 respondents: `st.warning` + `st.stop()`, nothing is drawn |
+| Main dashboard | `overview.py` | tabs *The finding* (4 `st.metric` + key figure with `st.pyplot`), *Explore* (`st.line_chart` of the grid), *Data* (`st.dataframe`) |
+| Axis pages | `pages/1_…py` to `pages/5_…py` | one page per axis, declared in the menu of `app.py`, with its own filters and views; calculations in `logic_axisN.py` |
 
 ### Data flow
 
 ```
+app.py  (entry point)  ── st.logo + st.navigation ──► overview.py (Salary overview) or pages/N_….py (Deep-dive axes)
+
 data/survey_results_public.csv  (downloaded by tools/download_data.py, never committed)
         │  logic.load_survey()                 columns used by the app, every country
         ├──────────────────────────────────►  shared.get_survey() (cached) ──► axis 5 (international)
@@ -230,7 +238,8 @@ views: indicators, figures, tables  (each with its n and population in the capti
 | The population (455 rows) | `@st.cache_data` on `shared.get_respondents()` | Read once for the whole server and shared by every page (≈ 0.17 s without cache, ≈ 0 s with); `cache_data` because it is a value computed from a public file, not a connection |
 | The survey of every country | `@st.cache_data` on `shared.get_survey()` | Same reason, for the international axis |
 | Filtering and indicators | not cached | Under a millisecond on 455 rows; caching every filter combination would fill memory for no gain |
-| `filters_version` | `st.session_state` | Counter in the keys of the widgets: the reset button increments it, so the widgets come back to their default values |
+| `filters_version` | `st.session_state` | Counter in the keys of the widgets of the main dashboard: the reset button increments it, so the widgets come back to their default values |
+| `axisN_filters_version` | `st.session_state` | Same counter for each axis page (`axis1_filters_version`, `axis2_filters_version`, …), so resetting one page leaves the others unchanged |
 | `reruns` | `st.session_state` | Debug counter of the reruns of the script |
 
 After a change in `logic.py`, clear the cache (key `C` in the page) so that the app takes it into account.
@@ -240,13 +249,14 @@ After a change in `logic.py`, clear the cache (key `C` in the page) so that the 
 - **Default view = the brief:** with no filter touched, the reader sees all 455 respondents and the finding of the brief. The full experience range means "no filter", so the one respondent without `WorkExp` stays in.
 - **Minimum of 20 respondents:** robust standard deviation of salaries ≈ €23k (IQR / 1.35); margin ≈ 2 × sd / √n; for a margin of about €10k (the gap between neighbouring experience bands), n ≥ 21, hence 20, the group convention. Inside the figure, bands under 10 are not drawn and bands under 20 are in light grey with their n.
 - **Titles that stay true:** the page title states the message (true for the default view); the figure title states the 20+ vs 0–2 gap only when both bands have enough respondents, otherwise it becomes descriptive.
+- **One entry point for the menu:** `app.py` builds the navigation once (logo, *Salary overview*, *Deep-dive axes*), so every page shares the same menu and the dashboard itself stays in `overview.py`.
 - **Two kinds of charts:** the key figure in matplotlib (full control: message title, accent colour, values and n on the bars, as in the brief); the exploration view as a native Streamlit chart (interactive).
 
 ## 8. Working as a group
 
 - The common core (data loading, population, shared logic, main dashboard, empty axis pages) is built together on `main`.
 - Each axis lives on its own branch (`axe-julian`, `axe-loane`, `axe_flavien`, …), carried by its owner, then merged into `main` through a pull request.
-- To avoid conflicts, each owner only edits their own page in `pages/` and their own `logic_axisN.py`; `logic.py`, `shared.py` and `app.py` change only on `main`, after the group agrees.
+- To avoid conflicts, each owner only edits their own page in `pages/` and their own `logic_axisN.py`; `logic.py`, `shared.py`, `app.py` (menu), `overview.py` (main dashboard) and `assets/` change only on `main`, after the group agrees.
 - Before working on an axis branch, bring the latest `main` into it: `git checkout <branch>` then `git merge main`.
 - Data are never committed: each member downloads them with `tools/download_data.py`.
 
